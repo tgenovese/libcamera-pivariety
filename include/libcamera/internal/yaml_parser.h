@@ -19,6 +19,7 @@ class YamlParser final
 {
 public:
 	static std::unique_ptr<ValueNode> parse(File &file);
+	static std::unique_ptr<ValueNode> parse(std::string json);
 };
 
 } /* namespace libcamera */
