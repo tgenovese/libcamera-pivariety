@@ -837,8 +837,8 @@ int PipelineHandlerBase::registerCamera(std::unique_ptr<RPi::CameraData> &camera
 	 */
 	std::unordered_map<uint32_t, RPi::DelayedControls::ControlParams> params;
 	if (data->sensor_->model() == "arducam-pivariety") {
-		// Since the "arducam-pivariety" camera needs to obtain 
-		// sensorDelays information from the camera, 
+		// Since the "arducam-pivariety" camera needs to obtain
+		// sensorDelays information from the camera,
 		// we restore the previous method to obtain delays.
 		params = {
 			{ V4L2_CID_ANALOGUE_GAIN, { result.sensorConfig.gainDelay, false } },
@@ -855,7 +855,7 @@ int PipelineHandlerBase::registerCamera(std::unique_ptr<RPi::CameraData> &camera
 			{ V4L2_CID_VBLANK, { delays.vblankDelay, true } }
 		};
 	}
-	
+
 	data->delayedCtrls_ = std::make_unique<RPi::DelayedControls>(data->sensor_->device(), params);
 	data->sensorMetadata_ = result.sensorConfig.sensorMetadata;
 
@@ -1199,7 +1199,16 @@ int CameraData::loadIPA(ipa::RPi::InitResult *result)
 		return ret;
 	}
 
-	params.lensPresent = !!sensor_->focusLens();
+	if (!sensor_->focusLens()) {
+		ControlInfoMap sensorControls = sensor_->controls();
+		auto iter = sensorControls.find(V4L2_CID_FOCUS_ABSOLUTE);
+		if (iter != sensorControls.end()) {
+			params.lensPresent = true;
+		}
+	} else {
+		params.lensPresent = !!sensor_->focusLens();
+	}
+
 	params.controllerMinFrameDurationUs = config_.controllerMinFrameDurationUs;
 
 	ret = platformInitIpa(params);
@@ -1217,6 +1226,11 @@ int CameraData::configureIPA(const CameraConfiguration *config, ipa::RPi::Config
 	params.sensorControls = sensor_->controls();
 	if (sensor_->focusLens())
 		params.lensControls = sensor_->focusLens()->controls();
+	else {
+		auto iter = params.sensorControls.find(V4L2_CID_FOCUS_ABSOLUTE);
+		if (iter != params.sensorControls.end())
+			params.lensControls = sensor_->controls();
+	}
 
 	ret = platformConfigureIpa(params);
 	if (ret)
@@ -1291,6 +1305,15 @@ void CameraData::setLensControls(const ControlList &controls)
 	if (lens && controls.contains(V4L2_CID_FOCUS_ABSOLUTE)) {
 		ControlValue const &focusValue = controls.get(V4L2_CID_FOCUS_ABSOLUTE);
 		lens->setFocusPosition(focusValue.get<int32_t>());
+	} else {
+		ControlInfoMap sensorControls = sensor_->controls();
+		auto iter = sensorControls.find(V4L2_CID_FOCUS_ABSOLUTE);
+		if (iter != sensorControls.end()) {
+			ControlValue const &focusValue = controls.get(V4L2_CID_FOCUS_ABSOLUTE);
+			ControlList lensCtrls(sensor_->controls());
+			lensCtrls.set(V4L2_CID_FOCUS_ABSOLUTE, static_cast<int32_t>(focusValue.get<int32_t>()));
+			sensor_->setControls(&lensCtrls);
+		}
 	}
 }
 
