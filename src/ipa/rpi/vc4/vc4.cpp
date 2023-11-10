@@ -46,6 +46,7 @@ public:
 		lastAwbStatus_.gainR = 1.0;
 		lastAwbStatus_.gainG = 1.0;
 		lastAwbStatus_.gainB = 1.0;
+		target_ = "vc4";
 	}
 
 	~IpaVc4()
